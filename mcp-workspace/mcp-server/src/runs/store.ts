@@ -10,8 +10,11 @@ import type { Config } from "../config.js";
  *   run.json      what was asked for (written once, before the worker starts)
  *   worker.pid    pid of the detached worker (written once by the starter)
  *   state.json    progress, written by the worker
+ *   stop.request  written by stop_run just before it signals the worker
  *   run-N/        one folder per repetition: logs, results.json, html/, artifacts/
  */
+
+export const STOP_REQUEST_FILE = "stop.request";
 
 export interface RunRequest {
   run_id: string;
@@ -125,6 +128,18 @@ export function findActiveRun(config: Config): string | undefined {
     if (isAlive(readWorkerPid(dir))) return name;
   }
   return undefined;
+}
+
+/** Every run request on disk, oldest first. Folders without a readable run.json are skipped. */
+export function listRunRequests(config: Config): RunRequest[] {
+  if (!existsSync(config.runsDir)) return [];
+  const out: RunRequest[] = [];
+  for (const name of readdirSync(config.runsDir)) {
+    if (!RUN_ID.test(name)) continue;
+    const request = readJson<RunRequest>(path.join(config.runsDir, name, "run.json"));
+    if (request?.run_id === name) out.push(request);
+  }
+  return out.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.run_id.localeCompare(b.run_id));
 }
 
 /** One JSON line per started run: who/what/when. Plan section 8: audit log for every action with side effects. */

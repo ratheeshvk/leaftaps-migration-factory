@@ -58,13 +58,16 @@ describe("migration-factory server over stdio", () => {
 
   it("lists the tools in a fixed order, with honest read-only hints", async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name), ["list_suite", "analyze_test", "run_playwright", "get_run", "migrate_test", "compare_results"]);
+    assert.deepEqual(tools.map((t) => t.name), [
+      "list_suite", "analyze_test", "run_playwright", "get_run", "migrate_test", "compare_results", "migration_status", "stop_run", "triage_run", "cleanup_data",
+    ]);
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
-    for (const name of ["list_suite", "analyze_test", "get_run", "compare_results"]) assert.equal(byName[name]!.annotations?.readOnlyHint, true, name);
-    assert.equal(byName.run_playwright!.annotations?.readOnlyHint, false);
+    for (const name of ["list_suite", "analyze_test", "get_run", "compare_results", "migration_status", "triage_run"]) assert.equal(byName[name]!.annotations?.readOnlyHint, true, name);
+    for (const name of ["run_playwright", "stop_run", "cleanup_data"]) assert.equal(byName[name]!.annotations?.readOnlyHint, false, name);
     assert.equal(byName.run_playwright!.annotations?.openWorldHint, true, "it drives a live public site");
+    assert.equal(byName.cleanup_data!.annotations?.openWorldHint, true, "it drives a live public site");
     for (const t of tools) {
-      assert.equal(t.annotations?.destructiveHint, false, t.name);
+      assert.equal(t.annotations?.destructiveHint, t.name === "cleanup_data", `${t.name}: only cleanup_data deletes anything`);
       assert.match(t.description ?? "", /does not/i, `${t.name} says what it does not do`);
       assert.match(t.description ?? "", /use it/i, `${t.name} says when to use it`);
     }
@@ -140,6 +143,23 @@ describe("migration-factory server over stdio", () => {
     assert.equal(r.summary.pass_rate, 1);
     assert.ok(!JSON.stringify(done).includes(PASSWORD));
     assert.ok(!JSON.stringify(done).includes(rig.targetDir), "no absolute target path in tool output");
+
+    const status = await client.callTool({ name: "migration_status", arguments: { test: "TC001" } });
+    assert.ok(!status.isError, JSON.stringify(status.content));
+    const row = (status.structuredContent as { tests: Array<{ stage: string; last_run: { run_id: string } }> }).tests[0]!;
+    assert.equal(row.stage, "needs_evidence");
+    assert.equal(row.last_run.run_id, s.run_id);
+
+    const triage = await client.callTool({ name: "triage_run", arguments: { run_id: s.run_id } });
+    assert.equal((triage.structuredContent as { verdict: string }).verdict, "nothing_to_triage");
+
+    const stop = await client.callTool({ name: "stop_run", arguments: { run_id: s.run_id, wait_s: 0 } });
+    assert.equal((stop.structuredContent as { outcome: string }).outcome, "already_finished");
+  });
+
+  it("cleanup_data refuses a prefix that could match other people's data", async () => {
+    const r = await client.callTool({ name: "cleanup_data", arguments: { prefix: "pw-", confirm: true } }).catch((e: unknown) => e);
+    assert.ok(r instanceof Error || (r as { isError?: boolean }).isError === true);
   });
 
   it("returns tool errors for an unmigrated test, an unknown run, and rejects a bad prefix", async () => {
@@ -152,5 +172,12 @@ describe("migration-factory server over stdio", () => {
     assert.ok(bad instanceof Error || (bad as { isError?: boolean }).isError === true, "an invalid prefix must not start a run");
     const path = await client.callTool({ name: "get_run", arguments: { run_id: "../target" } }).catch((e: unknown) => e);
     assert.ok(path instanceof Error || (path as { isError?: boolean }).isError === true);
+    for (const name of ["stop_run", "triage_run"]) {
+      const unknown = await client.callTool({ name, arguments: { run_id: "pw-nope" } });
+      assert.equal(unknown.isError, true, name);
+      assert.match((unknown.content as Array<{ text: string }>)[0]!.text, /Unknown run_id/);
+    }
+    const noTest = await client.callTool({ name: "migration_status", arguments: { test: "TC404" } });
+    assert.equal(noTest.isError, true);
   });
 });

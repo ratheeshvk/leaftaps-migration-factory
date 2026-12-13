@@ -25,6 +25,10 @@ The server is deterministic: it parses the legacy code, converts tests by rule, 
 | Tool | `migrate_test` | Convert one test into the target framework (preview by default, `write=true` to apply) |
 | Tool | `run_playwright` / `get_run` | Start a run on the live site, then read its result and evidence |
 | Tool | `compare_results` | Check a migrated test against its legacy test |
+| Tool | `migration_status` | Every test: migrated or not, latest run, stage and next action (read-only) |
+| Tool | `stop_run` | Safely stop a running `run_playwright` run |
+| Tool | `triage_run` | Explain why a run failed, or say `unknown` |
+| Tool | `cleanup_data` | Preview, then delete, only the leads that start with your prefix |
 | Resource | `migration://rules/selenium-to-playwright` | The mapping rules |
 | Resource | `migration://policy/equivalence` | When two tests count as equivalent |
 | Prompt | `migrate-test` | A guided migration workflow for one test |

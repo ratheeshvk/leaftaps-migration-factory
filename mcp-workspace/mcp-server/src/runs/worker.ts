@@ -11,9 +11,9 @@
  * the browser too.
  */
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
-import { type IterationRecord, readJson, type RunRequest, type RunState, type StepRecord, writeJsonAtomic } from "./store.js";
+import { type IterationRecord, readJson, type RunRequest, type RunState, STOP_REQUEST_FILE, type StepRecord, writeJsonAtomic } from "./store.js";
 
 const runDirArg = process.argv[2];
 if (!runDirArg) {
@@ -97,8 +97,11 @@ function runStep(args: string[], logFile: string, extraEnv: Record<string, strin
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function shutdown(signal: string): void {
-  stopRequested = `worker received ${signal}`;
+  if (stopRequested) return;
+  stopRequested = existsSync(path.join(runDir, STOP_REQUEST_FILE)) ? "stopped by stop_run" : `worker received ${signal}`;
   killGroup("SIGTERM");
+  // Same escalation as a timeout: a browser that ignores SIGTERM must not keep the run alive.
+  setTimeout(() => killGroup("SIGKILL"), req.kill_grace_ms).unref();
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));

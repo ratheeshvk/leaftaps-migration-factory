@@ -5,11 +5,15 @@ import { registerMigrateTestPrompt } from "./prompts/migrateTest.js";
 import { registerPolicy } from "./resources/policy.js";
 import { registerRules } from "./resources/rules.js";
 import { registerAnalyzeTest } from "./tools/analyzeTest.js";
+import { registerCleanupData } from "./tools/cleanupData.js";
 import { registerCompareResults } from "./tools/compareResults.js";
 import { registerGetRun } from "./tools/getRun.js";
 import { registerListSuite } from "./tools/listSuite.js";
 import { registerMigrateTest } from "./tools/migrateTest.js";
+import { registerMigrationStatus } from "./tools/migrationStatus.js";
 import { registerRunPlaywright } from "./tools/runPlaywright.js";
+import { registerStopRun } from "./tools/stopRun.js";
+import { registerTriageRun } from "./tools/triageRun.js";
 
 /**
  * migration-factory MCP server (stdio).
@@ -34,7 +38,9 @@ async function main(): Promise<void> {
         "they never run Java. After you convert a test, run_playwright starts it in the target project and get_run reads the result. " +
         "migrate_test converts one test into the target framework, keeping the legacy step text and reusing existing steps, page objects and fixtures (preview unless write=true; use write=true only when the user asks for the write; existing files only get insertions); finishing its todos and checking it is your job. " +
         "compare_results checks a migrated test against its legacy test statically (assertion and data parity, policy in migration://policy/equivalence); " +
-        "it cannot yet compare run outcomes, so it never reports a test as equivalent.",
+        "it cannot yet compare run outcomes, so it never reports a test as equivalent. " +
+        "migration_status shows every test's stage and next action; stop_run stops a running run; triage_run explains a failed run (or says unknown); " +
+        "cleanup_data previews, and with confirm=true deletes, only the leads that start with your prefix.",
     },
   );
 
@@ -45,6 +51,10 @@ async function main(): Promise<void> {
   registerGetRun(server, config);
   registerMigrateTest(server, config);
   registerCompareResults(server, config);
+  registerMigrationStatus(server, config);
+  registerStopRun(server, config);
+  registerTriageRun(server, config);
+  registerCleanupData(server, config);
   registerRules(server);
   registerPolicy(server);
   registerMigrateTestPrompt(server);

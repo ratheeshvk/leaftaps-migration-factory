@@ -56,6 +56,10 @@ Never commit `.env`; `.gitignore` already keeps it out.
 | `run_playwright` | runs tests and creates data | start a run in the background; it returns a `run_id` |
 | `get_run` | reads `.runs/` | read a run's status, results, traces and screenshots |
 | `compare_results` | reads both projects | check a migrated test against its legacy test, statically |
+| `migration_status` | reads legacy/, target/ and `.runs/` | see every test's stage (not migrated, not run, needs triage, ...) and its next action |
+| `stop_run` | signals one run's worker | stop a stuck or mistaken run; finished repetitions keep their evidence |
+| `triage_run` | reads `.runs/` | get the cause of a failed run from known error signatures, or `unknown` |
+| `cleanup_data` | **deletes** leads on LeafTaps with `confirm=true` | remove leads whose company name starts with your prefix (preview first) |
 
 Resources: `migration://rules/selenium-to-playwright` (mapping rules) and `migration://policy/equivalence` (when two tests count as the same).
 Prompt: `migrate-test`, a guided workflow that walks through all the steps below.
